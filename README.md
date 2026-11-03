@@ -7,6 +7,23 @@ the object lies inside. The design was taken from RTL through synthesis, place a
 All 50 test patterns pass in RTL, gate-level and post-layout simulation. The layout is DRC clean and passes
 black-box LVS.
 
+## Design
+
+Receiver 0 is the pivot. Receivers 1-5 are bubble-sorted by angle around it, using the sign of the cross product as
+the comparator, so the six receivers come out in counter-clockwise fence order. The object is inside when it sees all
+six fence edges counter clockwise. Both steps compute `(A − base) × (B − base)`, so they share one cross-product
+unit; only the base point changes.
+
+- **Sorting by shifting.** The receivers sit in a ring of registers and the compared pair is always the same two
+  registers. Each step shifts the ring and sends the earlier point to the tail, so one pass is a bubble-sort pass and
+  no point is ever selected by index. That removes the wide muxes a compare-and-swap sort needs.
+- **Shared multiplier.** One 11×11 signed multiplier computes `Ax·By` and then `Bx·Ay`; a cross product takes two
+  cycles and a decision takes 60 (7 load + 40 sort + 12 check + 1 done).
+- **Boundary.** The test is strict, so an object on the fence is outside.
+
+[`docs/design.md`](docs/design.md) has the block diagram, FSM, a step-by-step trace of one sorting pass, the cycle
+budget of every variant, how each variant differs from the baseline, and the problems found during implementation.
+
 ## Results
 
 Post-layout, TSMC 0.13 µm (CIC tsmc13 library), same ICC2 flow for every variant. Setup is checked at the slow
@@ -37,17 +54,13 @@ patterns in post-layout simulation and are DRC clean.
 - Two multipliers finish a cross product per cycle, so a decision takes 34 cycles instead of 60. That design is 30%
   larger but spends 32% less energy per decision, and with clock gating 41% less than the baseline. The lowest-energy
   design is the one the contest area metric ranks last.
-- ICC2 hold fixing uses 0.15 ns of hold uncertainty in both scenarios and PrimeTime signs off with 0.1 ns, which
-  leaves the 0.05 ns margin. Before this the fast scenario had no uncertainty, so sign-off landed on zero slack.
 - In the combinational design 34% of the power is in the clock network and 32% in the multiplier
   (`rpt/pt_power_hier.rpt` from `apr_sweep.sh`).
 - The same netlist routes cleanly at 89% utilization, shrinking the core by 33% for 0.5 ns of setup slack.
-- Clock gating fails SDF gate-level simulation right after synthesis, because the gated clock arrives later than the
-  ungated one. After clock-tree synthesis balances both, the gated designs pass post-layout simulation.
 - The 8-ns and 10-ns runs explore Fmax (about 125 MHz at the slow corner); they miss setup by up to 0.02 ns.
-- Black-box LVS compares cell ports by name, so a cell type whose Q or QN output is unused in every instance (the
-  only EDFFXL in the 10-ns netlist, for example) has no matching layout port. The flow drops Q and QN from the
-  port-list comparison; every net, including those driven by Q and QN, is still matched.
+- The 0.05 ns fast-corner hold margin, the clock-gating gate-level simulation failure before CTS and the black-box
+  LVS handling of unused Q / QN outputs are explained in
+  [Problems found during implementation](docs/design.md#problems-found-during-implementation).
 
 ## Scaling to N receivers
 
@@ -99,6 +112,7 @@ variant's folder) before `apr_sweep.sh`.
 
 | Path | Contents |
 | --- | --- |
+| `docs/design.md` | Algorithm, block diagram, sorting trace, cycle budget, variants and problems found |
 | `geofence_new.v`, `geofence_ctrl.v`, `sort_new.v` | Baseline design: one shared 11×11 multiplier, receivers sorted by shifting |
 | `sweep/M_serial/src/` | Serial shift-add multiplier variant |
 | `sweep/M_dual/` | Two-multiplier variant, one cross product per cycle |
@@ -121,10 +135,8 @@ Notes on the back end:
 
 - Parasitics come from ICC2 with TLU+; the library ships no StarRC tech file.
 - The GDS contains only phantom cell frames, so LVS treats standard cells as black boxes.
-- Problems fixed along the way: METAL5 power stripes that blocked rail vias, bar vias that break VIA5.W.1 (the flow
-  generates a tech file without them), missing port labels, nets that differ only in letter case, an ICC2
-  corner that silently used the 1.32-V fast library until it was bound to the slow PVT, and unused Q / QN outputs
-  in black-box LVS.
+- Back-end problems fixed along the way (power grid, DRC, LVS, corners, hold) are listed with their causes and fixes
+  in [Problems found during implementation](docs/design.md#problems-found-during-implementation).
 
 ## Credits
 
