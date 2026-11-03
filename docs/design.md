@@ -36,24 +36,25 @@ outside. The open regression includes objects on the fence, and the mutation che
 ## Block diagram
 
 ```mermaid
-flowchart LR
-    XY["X, Y"] --> SR
+flowchart TB
+    XY["X, Y input"] --> SR
     subgraph u_sort["u_sort (sort_new.v)"]
-        SR["Coordinate shift chain<br/>obj ← P0 ← P1 ← … ← P5 ← {X,Y}"]
-        SR -->|"P0 / obj"| BM["base mux<br/>(base_sel)"]
-        SR -->|"P1, P2"| EM["end mux<br/>(phase)"]
-        BM --> SUB["two 11-bit subtractors<br/>diff_x, diff_y"]
+        direction TB
+        SR["Shift chain<br/>obj ← P0 ← … ← P5 ← X,Y"]
+        SR -->|"P0 or obj"| BM["base mux<br/>base_sel"]
+        SR -->|"P1, P2"| EM["end mux<br/>phase"]
+        BM --> SUB["Subtractors<br/>diff_x, diff_y"]
         EM --> SUB
-        SUB --> MUL["11×11 signed multiplier"]
-        MUL --> PQ["prod_q<br/>(Ax·By)"]
-        MUL -->|"Bx·Ay"| CMP{"prod_q > prod"}
+        SUB --> MUL["11×11 multiplier"]
+        MUL -->|"phase 0: Ax·By"| PQ["prod_q"]
+        MUL -->|"phase 1: Bx·Ay"| CMP{"prod_q > prod"}
         PQ --> CMP
     end
     CMP -->|ccw| CTRL
     subgraph u_ctrl["u_ctrl (geofence_ctrl.v)"]
-        CTRL["FSM + step / pass / phase counters"]
+        CTRL["FSM<br/>step / pass / phase"]
     end
-    CTRL -->|"load_en, sort_en, sort_rot,<br/>check_en, base_sel, phase"| SR
+    CTRL -.->|"load_en, sort_en, sort_rot,<br/>check_en, base_sel, phase"| SR
     CTRL --> OUT["valid, is_inside"]
 ```
 

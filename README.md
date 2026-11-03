@@ -7,6 +7,9 @@ the object lies inside. The design was taken from RTL through synthesis, place a
 All 50 test patterns pass in RTL, gate-level and post-layout simulation. The layout is DRC clean and passes
 black-box LVS.
 
+> **Design notes: [`docs/design.md`](docs/design.md)**: algorithm, step-by-step sorting trace, cycle budget,
+> variant comparison and the problems found during implementation.
+
 ## Design
 
 Receiver 0 is the pivot. Receivers 1-5 are bubble-sorted by angle around it, using the sign of the cross product as
@@ -21,8 +24,51 @@ unit; only the base point changes.
   cycles and a decision takes 60 (7 load + 40 sort + 12 check + 1 done).
 - **Boundary.** The test is strict, so an object on the fence is outside.
 
-[`docs/design.md`](docs/design.md) has the block diagram, FSM, a step-by-step trace of one sorting pass, the cycle
-budget of every variant, how each variant differs from the baseline, and the problems found during implementation.
+### Block diagram
+
+```mermaid
+flowchart TB
+    XY["X, Y input"] --> SR
+    subgraph u_sort["u_sort (sort_new.v)"]
+        direction TB
+        SR["Shift chain<br/>obj ← P0 ← … ← P5 ← X,Y"]
+        SR -->|"P0 or obj"| BM["base mux<br/>base_sel"]
+        SR -->|"P1, P2"| EM["end mux<br/>phase"]
+        BM --> SUB["Subtractors<br/>diff_x, diff_y"]
+        EM --> SUB
+        SUB --> MUL["11×11 multiplier"]
+        MUL -->|"phase 0: Ax·By"| PQ["prod_q"]
+        MUL -->|"phase 1: Bx·Ay"| CMP{"prod_q > prod"}
+        PQ --> CMP
+    end
+    CMP -->|ccw| CTRL
+    subgraph u_ctrl["u_ctrl (geofence_ctrl.v)"]
+        CTRL["FSM<br/>step / pass / phase"]
+    end
+    CTRL -.->|"load_en, sort_en, sort_rot,<br/>check_en, base_sel, phase"| SR
+    CTRL --> OUT["valid, is_inside"]
+```
+
+### Controller
+
+```mermaid
+stateDiagram-v2
+    [*] --> LOAD : reset
+    LOAD --> SORT : 7th coordinate loaded
+    SORT --> CHECK : pass 4, rotation step, phase 1
+    CHECK --> DONE : 6th edge, phase 1
+    DONE --> LOAD : valid = 1 for one cycle
+```
+
+| State | Cycles | What happens |
+| --- | --- | --- |
+| `S0_LOAD` | 7 | Shift the object and the six receivers into the chain |
+| `S1_SORT` | 4 passes × 5 steps × 2 = 40 | Bubble sort of P1-P5 around P0; `is_inside` is preset to 1 |
+| `S2_CHECK` | 6 steps × 2 = 12 | One fence edge per step; any edge that is not counter clockwise clears `is_inside` |
+| `S3_DONE` | 1 | `valid` = 1 |
+
+How the shift ring sorts, with a trace of one pass, is in
+[Receiver sort by shifting](docs/design.md#receiver-sort-by-shifting).
 
 ## Results
 
