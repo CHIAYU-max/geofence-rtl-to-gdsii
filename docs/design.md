@@ -35,28 +35,17 @@ outside. The open regression includes objects on the fence, and the mutation che
 
 ## Block diagram
 
-```mermaid
-flowchart TB
-    XY["X, Y input"] --> SR
-    subgraph u_sort["u_sort (sort_new.v)"]
-        direction TB
-        SR["Shift chain<br/>obj ← P0 ← … ← P5 ← X,Y<br/>ccw picks the point sent to the tail"]
-        SR -->|"P0 or obj"| BM["base mux<br/>base_sel"]
-        SR -->|"P1, P2"| EM["end mux<br/>phase"]
-        BM --> SUB["Subtractors<br/>diff_x, diff_y"]
-        EM --> SUB
-        SUB --> MUL["11×11 multiplier"]
-        MUL -->|"phase 0: Ax·By"| PQ["prod_q"]
-        MUL -->|"phase 1: Bx·Ay"| CMP{"prod_q > prod"}
-        PQ --> CMP
-    end
-    CMP -->|ccw| CTRL
-    subgraph u_ctrl["u_ctrl (geofence_ctrl.v)"]
-        CTRL["FSM<br/>step / pass / phase"]
-    end
-    CTRL -.->|"load_en, sort_en, sort_rot,<br/>check_en, base_sel, phase"| SR
-    CTRL --> OUT["valid, is_inside"]
-```
+![Block diagram of the geofence engine](figures/block_diagram.svg)
+
+How to read it:
+
+- **Registers (top).** The seven coordinates sit in one shift chain and move left. P1 and P2 are always the compared
+  pair, so the multiplier never needs an index mux. The tail mux refills P5 with a new coordinate (load), with P0
+  (check), or with P1 or P2 (sort), and `ccw` decides which of the two goes to the tail. While sorting, P0 holds,
+  P1 keeps the later point and P2–P5 shift.
+- **Cross-product unit (middle).** The base mux picks the origin (P0 while sorting, obj while checking); the end mux
+  swaps P1 and P2 between the two phases. Phase 0 stores `Ax·By` in `prod_q`; phase 1 compares it with `Bx·Ay`.
+- **Controller (bottom).** The FSM sequences the enables and reads `ccw` to clear `is_inside`.
 
 The top module `geofence_new.v` only holds the two instances. All coordinate registers are in `u_sort` and have no
 reset, because they are always loaded before use.
