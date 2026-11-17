@@ -40,7 +40,7 @@ flowchart TB
     XY["X, Y input"] --> SR
     subgraph u_sort["u_sort (sort_new.v)"]
         direction TB
-        SR["Shift chain<br/>obj ← P0 ← … ← P5 ← X,Y"]
+        SR["Shift chain<br/>obj ← P0 ← … ← P5 ← X,Y<br/>ccw picks the point sent to the tail"]
         SR -->|"P0 or obj"| BM["base mux<br/>base_sel"]
         SR -->|"P1, P2"| EM["end mux<br/>phase"]
         BM --> SUB["Subtractors<br/>diff_x, diff_y"]

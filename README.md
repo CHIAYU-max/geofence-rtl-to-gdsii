@@ -31,7 +31,7 @@ flowchart TB
     XY["X, Y input"] --> SR
     subgraph u_sort["u_sort (sort_new.v)"]
         direction TB
-        SR["Shift chain<br/>obj ← P0 ← … ← P5 ← X,Y"]
+        SR["Shift chain<br/>obj ← P0 ← … ← P5 ← X,Y<br/>ccw picks the point sent to the tail"]
         SR -->|"P0 or obj"| BM["base mux<br/>base_sel"]
         SR -->|"P1, P2"| EM["end mux<br/>phase"]
         BM --> SUB["Subtractors<br/>diff_x, diff_y"]
@@ -76,21 +76,41 @@ Post-layout, TSMC 0.13 µm (CIC tsmc13 library), same ICC2 flow for every varian
 corner (1.08 V, 125 °C), hold at the slow and fast (1.32 V, −40 °C) corners. Energy per decision = average power
 from PrimePower (switching activity from the post-layout SDF simulation) × simulated time / 50 objects, at the
 slow corner and at the typical corner (1.2 V, 25 °C, same activity, slow-corner SPEF). All variants pass all 50
-patterns in post-layout simulation and are DRC clean.
+patterns in post-layout simulation, are DRC clean and pass black-box LVS.
 
-| Variant | Clock | Util. | Cell area (µm²) | Core (µm²) | Setup / hold slow / hold fast (ns) | Energy / decision, slow (nJ) | Energy / decision, typical (nJ) | LVS |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Combinational multiplier | 30 ns | 60% | 11,744 | 19,737 | +13.19 / +0.32 / +0.09 | 0.657 | 0.821 | pass |
-| Combinational + clock gating | 30 ns | 60% | 10,933 | 17,782 | +13.41 / +0.25 / +0.05 | 0.479 | 0.597 | pass |
-| Serial shift-add multiplier | 30 ns | 60% | 10,383 | 17,050 | +13.29 / +0.31 / +0.09 | 3.480 | 4.215 | pass |
-| Serial + clock gating | 30 ns | 60% | 9,361 | 15,012 | +12.94 / +0.25 / +0.05 | 1.523 | 1.798 | pass |
-| Combinational, re-synthesized | 10 ns | 54% | 13,218 | 24,524 | −0.00 / +0.35 / +0.06 | 0.559 | 0.706 | pass |
-| Combinational, re-synthesized | 8 ns | 45% | 13,737 | 30,316 | −0.02 / +0.49 / +0.14 | 0.584 | 0.739 | pass |
-| Combinational multiplier | 30 ns | 89% | 11,758 | 13,155 | +12.70 / +0.30 / +0.09 | 0.664 | 0.830 | pass |
-| Two multipliers | 30 ns | 60% | 15,219 | 25,473 | +12.24 / +0.31 / +0.09 | 0.444 | 0.555 | pass |
-| Two multipliers + clock gating | 30 ns | 61% | 14,126 | 23,314 | +12.72 / +0.26 / +0.06 | 0.390 | 0.488 | pass |
-| Two multipliers, re-synthesized | 10 ns | 50% | 17,093 | 34,118 | −0.01 / +0.41 / +0.13 | 0.410 | 0.522 | pass |
-| Two multipliers, re-synthesized | 8 ns | 40% | 17,794 | 44,312 | −0.02 / +0.49 / +0.15 | 0.410 | 0.521 | pass |
+**Area and timing.** Utilization is the placed cell area over the core; slack is the worst path at each corner.
+
+| Variant | Clock | Util. | Cell area (µm²) | Core (µm²) | Setup slack (ns) | Hold slack, slow (ns) | Hold slack, fast (ns) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Combinational | 30 ns | 60% | 11,744 | 19,737 | +13.19 | +0.32 | +0.09 |
+| Combinational + clock gating | 30 ns | 61% | 10,933 | 17,782 | +13.41 | +0.25 | +0.05 |
+| Serial multiplier | 30 ns | 61% | 10,383 | 17,050 | +13.29 | +0.31 | +0.09 |
+| Serial + clock gating | 30 ns | 62% | 9,361 | 15,012 | +12.94 | +0.25 | +0.05 |
+| Combinational, re-synthesized | 10 ns | 54% | 13,218 | 24,524 | −0.00 | +0.35 | +0.06 |
+| Combinational, re-synthesized | 8 ns | 45% | 13,737 | 30,316 | −0.02 | +0.49 | +0.14 |
+| Combinational, dense placement | 30 ns | 89% | 11,758 | 13,155 | +12.70 | +0.30 | +0.09 |
+| Two multipliers | 30 ns | 60% | 15,219 | 25,473 | +12.24 | +0.31 | +0.09 |
+| Two multipliers + clock gating | 30 ns | 61% | 14,126 | 23,314 | +12.72 | +0.26 | +0.06 |
+| Two multipliers, re-synthesized | 10 ns | 50% | 17,093 | 34,118 | −0.01 | +0.41 | +0.13 |
+| Two multipliers, re-synthesized | 8 ns | 40% | 17,794 | 44,312 | −0.02 | +0.49 | +0.15 |
+
+**Speed and energy.** Cycles per decision are measured in the post-layout simulation (50 objects).
+
+| Variant | Clock | Cycles / decision | Time / decision | Energy / decision, slow (nJ) | Energy / decision, typical (nJ) |
+| --- | --- | --- | --- | --- | --- |
+| Combinational | 30 ns | 60 | 1.80 µs | 0.657 | 0.821 |
+| Combinational + clock gating | 30 ns | 60 | 1.80 µs | 0.479 | 0.597 |
+| Serial multiplier | 30 ns | 632 | 18.96 µs | 3.480 | 4.215 |
+| Serial + clock gating | 30 ns | 632 | 18.96 µs | 1.523 | 1.798 |
+| Combinational, re-synthesized | 10 ns | 60 | 0.60 µs | 0.559 | 0.706 |
+| Combinational, re-synthesized | 8 ns | 60 | 0.48 µs | 0.584 | 0.739 |
+| Combinational, dense placement | 30 ns | 60 | 1.80 µs | 0.664 | 0.830 |
+| Two multipliers | 30 ns | 34 | 1.02 µs | 0.444 | 0.555 |
+| Two multipliers + clock gating | 30 ns | 34 | 1.02 µs | 0.390 | 0.488 |
+| Two multipliers, re-synthesized | 10 ns | 34 | 0.34 µs | 0.410 | 0.522 |
+| Two multipliers, re-synthesized | 8 ns | 34 | 0.27 µs | 0.410 | 0.521 |
+
+![Cell area against energy per decision for six variants](docs/figures/ppa_tradeoff.svg)
 
 - The contest ranks designs by synthesized cell area at a fixed 30-ns clock. By that metric the serial multiplier
   with clock gating wins (−20% area), but it needs 10.5× the cycles and 2.3× the energy per decision of the
@@ -124,6 +144,8 @@ The modeled fan selection is from `model/ngon_scaling.py`; it has no RTL.
 
 Going from 6 to 24 receivers multiplies area by 2.1 but energy by 46, because bubble sort grows as N². All sizes pass
 2,000 random patterns in RTL and 200 in gate-level simulation.
+
+![Area, cycles and energy relative to six receivers](docs/figures/ngon_scaling.svg)
 
 ## Verification
 
@@ -159,6 +181,7 @@ variant's folder) before `apr_sweep.sh`.
 | Path | Contents |
 | --- | --- |
 | `docs/design.md` | Algorithm, block diagram, sorting trace, cycle budget, variants and problems found |
+| `docs/make_figures.py`, `docs/figures/` | README figures, drawn from `apr/sweep_summary.csv` and `sweep/N_gon/ngon_summary.csv` |
 | `geofence_new.v`, `geofence_ctrl.v`, `sort_new.v` | Baseline design: one shared 11×11 multiplier, receivers sorted by shifting |
 | `sweep/M_serial/src/` | Serial shift-add multiplier variant |
 | `sweep/M_dual/` | Two-multiplier variant, one cross product per cycle |
