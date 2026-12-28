@@ -198,5 +198,6 @@ Notes on the back end:
 
 ## Credits
 
-The baseline RTL is my own. The serial, two-multiplier and N-receiver variants, the synthesis and power sweeps (`sweep/`), the
-back-end scripts (`apr/`) and the verification and model code (`verif/`, `formal/`, `model/`) were developed with the help of an AI assistant (Claude).
+The whole project was developed together with an AI assistant (Claude): the baseline RTL, the serial, two-multiplier and
+N-receiver variants, the synthesis and power sweeps (`sweep/`), the back-end scripts (`apr/`) and the verification and
+model code (`verif/`, `formal/`, `model/`).
